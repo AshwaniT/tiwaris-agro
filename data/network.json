@@ -1,0 +1,35 @@
+{
+  "warehouses": [
+    {"id": "LKO", "name": "Lucknow Hub", "city": "Lucknow", "capacity_t": 4200, "cold_t": 600},
+    {"id": "IDR", "name": "Indore Warehouse", "city": "Indore", "capacity_t": 2800, "cold_t": 0},
+    {"id": "NSK", "name": "Nashik Warehouse", "city": "Nashik", "capacity_t": 1900, "cold_t": 900},
+    {"id": "GNT", "name": "Guntur Warehouse", "city": "Guntur", "capacity_t": 2400, "cold_t": 300}
+  ],
+  "collection_centres": [
+    {"id": "CC-BBK", "town": "Barabanki", "warehouse_id": "LKO", "crops": "paddy, toor, vegetables"},
+    {"id": "CC-STP", "town": "Sitapur", "warehouse_id": "LKO", "crops": "wheat, mustard, mango"},
+    {"id": "CC-DWS", "town": "Dewas", "warehouse_id": "IDR", "crops": "wheat, chickpea, coriander"},
+    {"id": "CC-NPH", "town": "Niphad", "warehouse_id": "NSK", "crops": "onion, grapes, pomegranate"},
+    {"id": "CC-TNL", "town": "Tenali", "warehouse_id": "GNT", "crops": "chilli, turmeric, ragi"}
+  ],
+  "suppliers": [
+    {"id": "SUP-001", "name": "Awadh Kisan FPO", "kind": "farmer-group", "collection_centre_id": "CC-BBK", "lead_days": 4},
+    {"id": "SUP-002", "name": "Malwa Growers FPO", "kind": "farmer-group", "collection_centre_id": "CC-DWS", "lead_days": 4},
+    {"id": "SUP-003", "name": "Niphad Fresh Collective", "kind": "farmer-group", "collection_centre_id": "CC-NPH", "lead_days": 2},
+    {"id": "SUP-004", "name": "Krishna Delta Spice FPO", "kind": "farmer-group", "collection_centre_id": "CC-TNL", "lead_days": 5},
+    {"id": "SUP-005", "name": "Beejshakti Seeds", "kind": "manufacturer", "collection_centre_id": null, "lead_days": 12},
+    {"id": "SUP-006", "name": "Dharti Nutrients", "kind": "manufacturer", "collection_centre_id": null, "lead_days": 10},
+    {"id": "SUP-007", "name": "FasalRaksha Crop Care", "kind": "manufacturer", "collection_centre_id": null, "lead_days": 14},
+    {"id": "SUP-008", "name": "Loha Implements", "kind": "manufacturer", "collection_centre_id": null, "lead_days": 9},
+    {"id": "SUP-009", "name": "JalDhara Irrigation", "kind": "manufacturer", "collection_centre_id": null, "lead_days": 9},
+    {"id": "SUP-010", "name": "Gaupalak Feeds", "kind": "manufacturer", "collection_centre_id": null, "lead_days": 7}
+  ],
+  "customers": [
+    {"id": "CUST-001", "name": "Asha Verma", "kind": "retail", "pincode": "226010", "tier": "paudha", "points": 420, "credit_limit": 0},
+    {"id": "CUST-002", "name": "Ravi Patel", "kind": "retail", "pincode": "452001", "tier": "beej", "points": 60, "credit_limit": 0},
+    {"id": "CUST-003", "name": "Meena Kulkarni", "kind": "retail", "pincode": "422003", "tier": "beej", "points": 150, "credit_limit": 0},
+    {"id": "CUST-004", "name": "Sri Lakshmi Farm Stores", "kind": "business", "pincode": "522002", "tier": "vriksh", "points": 2600, "credit_limit": 200000},
+    {"id": "CUST-005", "name": "Thoiba Singh", "kind": "retail", "pincode": "795001", "tier": "beej", "points": 0, "credit_limit": 0},
+    {"id": "CUST-006", "name": "Kiran Rathore", "kind": "retail", "pincode": "302001", "tier": "beej", "points": 90, "credit_limit": 0}
+  ]
+}
