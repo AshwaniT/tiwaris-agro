@@ -5,7 +5,7 @@ area: technology
 status: current
 owner: Technology
 audience: developers
-updated: "2026-12-01"
+updated: "2026-12-26"
 tags: [api, endpoints, integration, errors, idempotency, agent]
 related: [KB-015, KB-052, KB-053]
 ---
@@ -22,6 +22,9 @@ The API serves live data. The wiki explains rules. Use the API for stock, order 
 | Where is my order? | `GET /orders/{order_id}` |
 | What will this order cost? | `POST /orders/quote` |
 | Which zone is this pincode in? | `GET /delivery/{pincode}` |
+| Which product suits my need? | `GET /search?q=...` |
+| Help me choose, step by step | `POST /agent` |
+| What goes with these products? | `GET /advice?skus=...` |
 | What is the return policy? | Wiki |
 
 ## Safe ordering

@@ -5,20 +5,22 @@ from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, Header, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import orders, policy, search, supply
-from .db import connect, db_path
+from . import agent, hybrid, orders, policy, search, supply
+from .db import ROOT, connect, db_path
 from .errors import ApiError
-from .seed import seed
+from .seed import load_ontology, seed
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     if not db_path().exists():
         seed()
-    search.load_wiki()
+    with connect(write=True) as conn:
+        load_ontology(conn)
+        app.state.index = hybrid.Index(conn)
     yield
 
 
@@ -94,6 +96,11 @@ class Receipt(Body):
     made_on: date | None = None
 
 
+@app.get("/", include_in_schema=False)
+def home():
+    return FileResponse(ROOT / "app" / "index.html")
+
+
 @app.get("/health")
 def health(conn: Read):
     return {"status": "ok", "products": conn.execute("SELECT COUNT(*) FROM products").fetchone()[0],
@@ -118,7 +125,12 @@ def products(conn: Read, q: str | None = Query(None, max_length=200), category: 
 
 @app.get("/products/{sku}")
 def product(sku: str, conn: Read):
-    return {**dict(orders.get_row(conn, "products", "sku", sku)), "stock": supply.stock_levels(conn, sku)}
+    row = dict(orders.get_row(conn, "products", "sku", sku))
+    known = app.state.index.products[sku]
+    packs = [s for s, p in app.state.index.products.items() if known["model"] and p["model"] == known["model"] and s != sku]
+    facts = {k: sorted(known[k]) for k in ("targets", "crops", "soils")}
+    return {**row, "stock": supply.stock_levels(conn, sku), "other_packs": packs, "facts_from": known["source"],
+            "facts": {"group": known["group"], "organic": known["organic"], **facts}}
 
 
 @app.get("/delivery/{pincode}")
@@ -220,6 +232,34 @@ def receive_po(po_id: int, body: Receipt):
 @app.post("/admin/batches/{code}/quarantine", dependencies=[Depends(admin)])
 def quarantine(code: str):
     return write(supply.quarantine, code)
+
+
+# Search across everything
+@app.get("/search")
+def search_all(conn: Read, q: str = Query(min_length=1, max_length=300), pincode: str | None = None,
+               customer_id: str | None = Query(None, description="Needed to search shipments. Only theirs are searched."),
+               limit: int = Query(5, ge=1, le=20)):
+    return hybrid.run(app.state.index, conn, q, pincode, customer_id, limit)
+
+
+@app.get("/advice")
+def cart_advice(conn: Read, skus: str = Query(max_length=1000, description="Comma-separated SKUs"),
+                pincode: str | None = None):
+    area = orders.delivery_area(pincode) if pincode else None
+    return hybrid.advice(app.state.index, conn, [s for s in skus.split(",") if s], area)
+
+
+class AgentTurn(Body):
+    message: str = Field(min_length=1, max_length=300)
+    state: agent.State = Field(default_factory=agent.State)
+    customer_id: str | None = None
+    pincode: str | None = None
+
+
+@app.post("/agent")
+def ask_agent(body: AgentTurn, conn: Read):
+    """One turn of the rule-based shopping agent. It reads and recommends; it never places an order."""
+    return agent.turn(app.state.index, conn, body.message, body.state, body.customer_id, body.pincode)
 
 
 # Wiki

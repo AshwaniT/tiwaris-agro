@@ -1,0 +1,23 @@
+id,words,feature,value,note,source,reviewed
+N01,black|blackened|rotting;bottom|base|end;tomato*|fruit*,target,calcium deficiency,"This can be blossom end rot, which is linked to low calcium or uneven watering.",demo rule,no
+N02,yellow*;vein*,target,magnesium deficiency,Yellowing between the veins of older leaves can mean low magnesium. Confirm it with a soil or leaf test.,demo rule,no
+N03,crack*|splitting;fruit*|pomegranate*|tomato*,target,boron deficiency,"Fruit cracking can come from low boron, but also from uneven watering.",demo rule,no
+N04,flower*;drop*|falling,target,boron deficiency,Flower drop can come from low boron. Heat and water stress are other causes.,demo rule,no
+N05,bird*|parrot*|crow*|sparrow*;eat*|peck*|damag*|away|off,target,birds,,demo rule,no
+N06,hole*|chew*;leaf|leaves|cabbage*|worm*,target,caterpillar,Holes in leaves are often made by caterpillars. Look for them under the leaves first.,demo rule,no
+N07,dry|dries|drying;soil|field|land|ground|out,target,dry soil|drought,,demo rule,no
+N08,white;powder*|dust*;leaf|leaves,target,powdery mildew,White powder on leaves is often powdery mildew.,demo rule,no
+N09,cottony|woolly|waxy;insect*|white|bug*,target,mealybug,White cottony insects are often mealybugs.,demo rule,no
+N10,sticky;leaf|leaves,target,aphid|whitefly|mealybug,Sticky leaves are often caused by sap-sucking insects.,demo rule,no
+N11,wet|rain|rains;protect*|cover*|keep,target,rain,,demo rule,no
+N12,hot|scorch*|burn*|sun;seedling*|nursery|plant*,target,heat stress,,demo rule,no
+N13,grow*;between;row*,target,weeds,,demo rule,no
+N14,moth*|beetle*;night|flying,target,moths|beetles,,demo rule,no
+N15,weak|stunted|poor;root*,target,poor root growth,,demo rule,no
+N16,knot*|lump*|gall*|swelling*;root*,target,root-knot nematode,Knots on roots can mean nematodes. A soil test can confirm it.,demo rule,no
+N17,slime|slimy;trail*|leaf|leaves|seedling*,target,snails|slugs,,demo rule,no
+N18,rot|rotting|rotten;root*|stem*,target,root rot,,demo rule,no
+N19,sour;soil|land|field,soil,acidic,Test the soil before correcting its pH.,demo rule,no
+N20,milk;more|increase*|cow*|buffalo*,group,livestock-feed,,demo rule,no
+N21,hard|compacted|lifeless;soil|field|land,target,poor soil structure|low organic matter,,demo rule,no
+N22,save|saving|less;water;soil|field|crop*|farm,group,water-retention|irrigation,,demo rule,no

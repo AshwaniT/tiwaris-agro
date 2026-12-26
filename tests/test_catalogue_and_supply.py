@@ -20,7 +20,7 @@ def test_search_filters(client):
     assert "FRS-MNG-001" not in skus(client, category="fresh-produce", in_stock=True)
     assert "FRS-MNG-001" in skus(client, category="fresh-produce")
     page = client.get("/products", params={"sort": "price_desc", "limit": 1}).json()
-    assert page["total"] == 39 and page["items"][0]["sku"] == "IRR-DRP-001"
+    assert page["total"] == 85 and page["items"][0]["sku"] == "IRR-DRP-001"
     assert client.get("/products", params={"category": "nope"}).status_code == 422
 
 

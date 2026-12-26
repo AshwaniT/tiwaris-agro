@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiwari's Agro</title>
+<style>
+:root { --ink:#1f2a1f; --soft:#5b675b; --line:#d9e0d5; --leaf:#2c6a36; --bg:#f6f8f3; --bad:#9b2c1f; --warn:#855a00 }
+* { box-sizing:border-box }
+body { margin:0; font:16px/1.5 system-ui,sans-serif; color:var(--ink); background:var(--bg) }
+header { background:var(--leaf); color:#fff; padding:14px 20px }
+header h1 { margin:0; font-size:1.3rem }
+main { max-width:1180px; margin:auto; padding:20px; display:grid; gap:24px; grid-template-columns:minmax(0,1fr) 320px }
+form.search { display:grid; gap:10px; grid-template-columns:130px minmax(0,1fr) auto; align-items:end }
+#chat .me { text-align:right } #chat .me span { background:var(--leaf); color:#fff; border-radius:8px; padding:6px 12px; display:inline-block }
+#chat .said { white-space:pre-line }
+#talk { display:flex; gap:10px; margin-top:12px } .tabs { display:flex; gap:8px; margin-bottom:16px }
+form.search > :first-child { grid-column:1 / -1 }
+label { font-size:.85rem; color:var(--soft); display:block }
+input, select, button { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:6px; width:100%; background:#fff; color:var(--ink) }
+input[type=checkbox] { width:auto }
+button { background:var(--leaf); border-color:var(--leaf); color:#fff; cursor:pointer; width:auto }
+button.quiet { background:#fff; color:var(--leaf) }
+button:disabled { opacity:.5; cursor:default }
+:focus-visible { outline:3px solid #e0a526; outline-offset:1px }
+h2 { font-size:1.1rem; margin:22px 0 8px } h3 { font-size:1rem; margin:0 }
+.examples { margin:10px 0; display:flex; flex-wrap:wrap; gap:6px }
+.examples button { font-size:.85rem; padding:4px 10px }
+.card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:8px }
+.row { display:flex; gap:12px; justify-content:space-between; align-items:center }
+.soft { color:var(--soft); font-size:.9rem } .bad { color:var(--bad) } .warn { color:var(--warn) }
+aside .card { margin-bottom:16px } .price { font-weight:600 } p { margin:4px 0 }
+details summary { cursor:pointer } details p { white-space:pre-line }
+@media (max-width:900px) { main, form.search { grid-template-columns:minmax(0,1fr) } }
+</style>
+</head>
+<body>
+<header><h1>Tiwari's Agro</h1>Farm supplies, advice and deliveries in one search</header>
+<main>
+<section>
+  <div class="tabs"><button id="tabSearch" aria-pressed="true">Search</button><button id="tabAgent" class="quiet" aria-pressed="false">Ask the agent</button></div>
+  <div id="agentView" hidden>
+    <p class="soft">Rule-based shopping agent, no AI model. It uses the pincode and customer from the Search tab, and never places an order.</p>
+    <div id="chat" aria-live="polite"></div>
+    <form id="talk"><input id="say" maxlength="300" required aria-label="Message to the agent" placeholder="For example: something for whitefly, under 500"><button>Send</button></form>
+    <div class="examples" id="agentExamples"></div>
+  </div>
+  <div id="searchView">
+  <form class="search" id="form">
+    <div><label for="q">What do you need?</label><input id="q" maxlength="300" required value="organic insecticide for whitefly on cotton under 500"></div>
+    <div><label for="pin">Pincode</label><input id="pin" inputmode="numeric" maxlength="6" placeholder="Optional"></div>
+    <div><label for="who">Demo customer</label><select id="who">
+      <option value="CUST-001">Asha Verma</option><option value="CUST-002">Ravi Patel</option>
+      <option value="CUST-003">Meena Kulkarni</option><option value="CUST-004">Sri Lakshmi Farm Stores</option>
+      <option value="CUST-005">Thoiba Singh</option><option value="CUST-006">Kiran Rathore</option></select></div>
+    <button>Search</button>
+  </form>
+  <div class="examples" id="examples"></div>
+  <div id="results" aria-live="polite"></div>
+  </div>
+</section>
+<aside>
+  <div class="card"><h3>Cart</h3><div id="cart"></div><div id="tips"></div></div>
+  <div class="card"><h3>How this was found</h3><div id="trace" class="soft">Search to see each step.</div></div>
+</aside>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const rupees = n => "₹" + n.toLocaleString("en-IN");
+const day = d => new Date(d.slice(0, 10) + "T00:00").toLocaleDateString("en-IN", {weekday: "short", day: "numeric", month: "short"});
+// Text is always added as text, never as HTML.
+function el(tag, props = {}, ...kids) { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null)); return n; }
+async function api(url, body, headers = {}) {
+  const r = await fetch(url, body && {method: "POST", headers: {"Content-Type": "application/json", ...headers}, body: JSON.stringify(body)});
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error?.message || "Please check what you entered.");
+  return data;
+}
+const cart = new Map();
+let quoted = null, message = "", searchNo = 0;
+
+function product(p, canBuy) {
+  const when = p.arrives ? ` · arrives ${day(p.arrives)}` : "";
+  return el("div", {className: "card row"},
+    el("div", {}, el("h3", {textContent: p.name}),
+      el("p", {className: "soft", textContent: `${p.group.replace("-", " ")} · ${p.unit}${when}`}),
+      p.reasons.length ? el("p", {className: canBuy ? "warn" : "bad", textContent: p.reasons.join("; ")}) : null,
+      p.facts_from ? el("p", {className: "soft", textContent: `Facts from: ${p.facts_from}`}) : null),
+    el("div", {}, el("p", {className: "price", textContent: rupees(p.price)}),
+      canBuy ? el("button", {textContent: "Add", ariaLabel: `Add ${p.name} to cart`, onclick() {
+        const line = cart.get(p.sku) || {name: p.name, price: p.price, qty: 0};
+        line.qty++; cart.set(p.sku, line); changed(); }}) : null));
+}
+function add(p) { const line = cart.get(p.sku) || {name: p.name, price: p.price, qty: 0}; line.qty++; cart.set(p.sku, line); changed(); }
+function block(title, nodes) { return nodes.length ? [el("h2", {textContent: title}), ...nodes] : []; }
+
+async function search() {
+  const mine = ++searchNo, args = new URLSearchParams({q: $("q").value, customer_id: $("who").value});
+  if ($("pin").value.trim()) args.set("pincode", $("pin").value.trim());
+  $("results").replaceChildren(el("p", {textContent: "Searching…"}));
+  try {
+    const r = await api("/search?" + args);
+    if (mine !== searchNo) return;          // a newer search has started
+    const {matches, unconfirmed, near_misses} = r.products, notes = [];
+    if (r.ask.includes("pincode")) notes.push(el("p", {className: "warn", textContent: "Add a pincode to check the delivery date."}));
+    if (r.understood.unchecked) notes.push(el("p", {className: "soft", textContent: `Not checked as conditions: ${r.understood.unchecked.join(", ")}`}));
+    if (!matches.length && !r.shipments.length) notes.push(el("p", {textContent: "No product is confirmed to meet every condition."}));
+    $("results").replaceChildren(...notes,
+      ...block("Your shipments", r.shipments.map(s => el("div", {className: "card"},
+        el("h3", {textContent: `${s.order_id}: ${s.status}`}),
+        el("p", {textContent: s.items.map(i => `${i.qty} × ${i.name}`).join(", ")}),
+        el("p", {className: "soft", textContent: `From ${s.ships_from} · ` + (s.delivered_at ? `delivered ${day(s.delivered_at)}` : s.status === "cancelled" ? "cancelled" : `expected by ${day(s.deliver_by)}`)})))),
+      ...block("Matches", matches.map(p => product(p, true))),
+      ...block("Not confirmed: check the label", unconfirmed.map(p => product(p, true))),
+      ...block("Ruled out", near_misses.map(p => product(p, false))),
+      ...block("From the wiki", r.wiki.map(w => el("details", {className: "card"},
+        el("summary", {textContent: `${w.title}: ${w.heading}`}), el("p", {textContent: w.text}), el("p", {className: "soft", textContent: w.doc_id})))));
+    $("trace").replaceChildren(...r.trace.map(t => el("p", {}, el("strong", {textContent: t.technique + ": "}), t.detail, el("br"), t.why)));
+  } catch (e) { if (mine === searchNo) $("results").replaceChildren(el("p", {className: "bad", textContent: e.message})); }
+}
+
+function changed() { quoted = null; message = ""; drawCart(); drawTips(); }
+let tipNo = 0;
+async function drawTips() {
+  const mine = ++tipNo;
+  if (!cart.size) return $("tips").replaceChildren();
+  try {
+    const a = await api("/advice?skus=" + [...cart.keys()].join(","));
+    if (mine !== tipNo) return;
+    $("tips").replaceChildren(
+      ...a.warnings.map(w => el("p", {className: "bad", textContent: `Do not use together: ${w.names.join(" and ")}. ${w.reason}.`})),
+      ...a.goes_with.slice(0, 3).map(g => el("div", {className: "row"}, el("p", {className: "soft", textContent: `Goes with ${g.with}: ${g.name}, ${rupees(g.price)}. ${g.reason}.`}),
+        el("button", {className: "quiet", textContent: "Add", ariaLabel: `Add ${g.name} to cart`, onclick() { add(g); }}))));
+  } catch { if (mine === tipNo) $("tips").replaceChildren(); }
+}
+function order() {
+  return {customer_id: $("who").value, payment: "upi", label_ack: $("ack").checked, pincode: $("pin").value.trim() || null,
+          items: [...cart].map(([sku, l]) => ({sku, qty: l.qty}))};
+}
+function drawCart() {
+  const acked = $("ack")?.checked || false, box = $("cart");
+  if (!cart.size) return box.replaceChildren(el("p", {className: message ? "" : "soft", role: "status", textContent: message || "Your cart is empty."}));
+  const step = (sku, l, by) => el("button", {className: "quiet", textContent: by > 0 ? "+" : "−", ariaLabel: `${by > 0 ? "One more" : "One fewer"} ${l.name}`,
+    onclick() { l.qty += by; if (l.qty < 1) cart.delete(sku); changed(); }});
+  const ack = el("input", {type: "checkbox", id: "ack", checked: acked, onchange: changed});
+  box.replaceChildren(...[
+    ...[...cart].map(([sku, l]) => el("div", {className: "row"}, el("p", {textContent: `${l.qty} × ${l.name}`}), el("div", {className: "row"}, step(sku, l, -1), step(sku, l, 1)))),
+    el("label", {}, ack, " I am 18 or older and will follow the label (needed for crop protection)"),
+    quoted ? el("p", {textContent: `Goods ${rupees(quoted.subtotal)} + shipping ${rupees(quoted.shipping)}`}) : null,
+    quoted ? el("p", {className: "price", textContent: `Total ${rupees(quoted.total)}, by ${day(quoted.deliver_by)}`}) : null,
+    el("button", {textContent: quoted ? "Place demo order" : "Check price and delivery", onclick: quoted ? place : quote}),
+    el("p", {className: "bad", role: "status", textContent: message})].filter(Boolean));
+}
+async function quote() {
+  if (quoted === null && [...cart.keys()].some(s => s.startsWith("CRP-")) && !$("ack").checked) {
+    message = "Tick the box to confirm your age and that you will follow the label."; return drawCart();
+  }
+  const body = order();
+  try { const q = await api("/orders/quote", body); quoted = {...q, body, key: crypto.randomUUID()}; message = ""; }
+  catch (e) { quoted = null; message = e.message; }
+  drawCart();
+}
+async function place(event) {
+  event.target.disabled = true;             // the key also makes a repeated click safe
+  try {
+    const o = await api("/orders", quoted.body, {"Idempotency-Key": quoted.key});
+    cart.clear(); drawTips(); quoted = null; message = `Order ${o.id} placed. Total ${rupees(o.total)}.`;
+  } catch (e) { message = e.message; }
+  drawCart();
+}
+for (const q of ["water retention for sandy soil under 1000", "manure under 300", "something for termites in sugarcane", "tumeric", "what is on the way", "how do I return a tool"])
+  $("examples").append(el("button", {type: "button", className: "quiet", textContent: q, onclick() { $("q").value = q; search(); }}));
+// The agent
+let agentState = {}, busy = false;
+function show(agent) {
+  $("agentView").hidden = !agent; $("searchView").hidden = agent;
+  for (const [id, on] of [["tabAgent", agent], ["tabSearch", !agent]]) { $(id).className = on ? "" : "quiet"; $(id).ariaPressed = String(on); }
+  if (agent) $("say").focus();
+}
+async function talk(text) {
+  if (busy) return;
+  busy = true; $("say").value = "";
+  document.querySelectorAll("#chat .options").forEach(o => o.remove());
+  $("chat").append(el("p", {className: "me"}, el("span", {textContent: text})));
+  try {
+    const r = await api("/agent", {message: text, state: agentState, customer_id: $("who").value, pincode: $("pin").value.trim() || null});
+    agentState = r.state;
+    r.add_to_cart.forEach(add);
+    $("chat").append(el("div", {}, el("p", {className: "said", textContent: r.reply}),
+      ...r.products.map(p => product(p, p.status !== "fail")),
+      ...r.shipments.map(s => el("div", {className: "card"}, el("h3", {textContent: `${s.order_id}: ${s.status}`}), el("p", {textContent: s.items.map(i => `${i.qty} × ${i.name}`).join(", ")}))),
+      ...r.wiki.map(w => el("details", {className: "card", open: w === r.wiki[0]}, el("summary", {textContent: `${w.title}: ${w.heading}`}), el("p", {textContent: w.text}), el("p", {className: "soft", textContent: w.doc_id}))),
+      el("div", {className: "examples options"}, ...r.options.map(o => el("button", {type: "button", className: "quiet", textContent: o, onclick() { talk(o); }})))));
+    $("trace").replaceChildren(...r.steps.map((s, i) => el("p", {}, el("strong", {textContent: `${i + 1}. ${s.technique}: `}), s.detail)));
+  } catch (e) { $("chat").append(el("p", {className: "bad", textContent: e.message})); }
+  busy = false; $("talk").scrollIntoView({block: "nearest"});
+}
+$("tabSearch").onclick = () => show(false);
+$("tabAgent").onclick = () => show(true);
+$("talk").onsubmit = e => { e.preventDefault(); if ($("say").value.trim()) talk($("say").value.trim()); };
+for (const q of ["something for whitefly, under 500", "tomatoes going black at the bottom", "manure and a bird net", "gypsum under 50", "where is my order"])
+  $("agentExamples").append(el("button", {type: "button", className: "quiet", textContent: q, onclick() { talk(q); }}));
+$("form").onsubmit = e => { e.preventDefault(); search(); };
+$("who").onchange = () => { agentState = {}; $("chat").replaceChildren(); changed(); search(); };
+$("pin").onchange = changed;
+drawCart(); search();
+</script>
+</body>
+</html>

@@ -37,6 +37,11 @@ def delivery_area(pincode: str) -> dict:
             "cod": zone != "remote"}
 
 
+def arrival(zone: str, now: datetime) -> date:
+    dispatch = now.date() + timedelta(days=0 if now.hour < P.DISPATCH_CUTOFF_HOUR else 1)
+    return dispatch + timedelta(days=P.DELIVERY_DAYS[zone])
+
+
 def usable_batches(conn, sku: str, warehouse_id: str, today: date) -> list:
     """Batches that may be dispatched, earliest expiry first."""
     shelf_days = get_row(conn, "products", "sku", sku)["shelf_days"]
@@ -114,7 +119,7 @@ def quote(conn, req: dict, now: datetime | None = None) -> dict:
     categories = {l["category"] for l in lines}
     payment = req["payment"]
 
-    if area["zone"] == "remote" and categories & {"crop-protection", "fresh-produce"}:
+    if area["zone"] == "remote" and categories & P.REMOTE_BLOCKED:
         raise ApiError(422, "zone_restricted", "Crop protection and fresh produce are not delivered to remote zones.")
     if "crop-protection" in categories and not req.get("label_ack"):
         raise ApiError(422, "label_ack_required",
@@ -149,11 +154,10 @@ def quote(conn, req: dict, now: datetime | None = None) -> dict:
         if customer["credit_used"] + total > customer["credit_limit"]:
             raise ApiError(422, "credit_limit", "This order would exceed the credit limit.")
 
-    dispatch = now.date() + timedelta(days=0 if now.hour < P.DISPATCH_CUTOFF_HOUR else 1)
     return {"customer_id": customer["id"], "pincode": area["pincode"], "warehouse_id": warehouse, "zone": zone,
             "items": lines, "weight_kg": weight, "subtotal": subtotal, "coupon": req.get("coupon"),
             "discount": discount, "points_used": points, "shipping": shipping, "cod_fee": cod_fee, "total": total,
-            "payment": payment, "deliver_by": (dispatch + timedelta(days=P.DELIVERY_DAYS[zone])).isoformat()}
+            "payment": payment, "deliver_by": arrival(zone, now).isoformat()}
 
 
 def place(conn, req: dict, key: str | None = None, now: datetime | None = None) -> dict:

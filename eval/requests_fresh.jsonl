@@ -1,0 +1,20 @@
+{"q":"mealybug problem on pomegranate, max 400","must":{"target":["mealybug"],"crop":"pomegranate","max":400}}
+{"q":"birds pecking my sorghum","must":{"target":["birds"],"crop":"sorghum"}}
+{"q":"natural manure for flowers under 400","must":{"group":["manure"],"crop":"flowers","max":400}}
+{"q":"leaf spot on chilli","must":{"target":["leaf spot"],"crop":"chilli"}}
+{"q":"boron for mustard","must":{"target":["boron deficiency"],"crop":"mustard"}}
+{"q":"snails in my vegetable garden","must":{"target":["snails"],"crop":"vegetables"}}
+{"q":"my cotton field gets very little rain","must":{"target":["drought","dry soil"],"crop":"cotton"}}
+{"q":"net to keep whitefly out of the nursery","must":{"target":["whitefly"],"crop":"nursery","group":["traps-covers"]}}
+{"q":"which lime do I need for sour soil","must":{"soil":"acidic"}}
+{"q":"white grubs eating groundnut roots","must":{"target":["white grub"],"crop":"groundnut"}}
+{"q":"sasta mulch for tomato","must":{"group":["water-retention"],"crop":"tomato"}}
+{"q":"seaweed for grapes under 400","must":{"sku":["FER-SEA-001"]}}
+{"q":"hydrogel 5 kg","must":{"sku":["IRR-HYD-002"]}}
+{"q":"poultry feed","must":{"sku":["FED-PLT-001"]}}
+{"q":"pipe for my borewell","must":{"sku":["IRR-PIP-001"]}}
+{"q":"greenhouse heater","must":{"sku":[]}}
+{"q":"mosquito spray for my house","must":{"sku":[]}}
+{"q":"organic fertiliser for maize under 200","must":{"group":["fertilisers","manure"],"organic":"yes","crop":"maize","max":200}}
+{"q":"fungus on potato leaves","must":{"target":["early blight","leaf spot"],"crop":"potato"}}
+{"q":"seeds for paddy and zinc for paddy","parts":[{"sku":["SED-PAD-001"]},{"target":["zinc deficiency"],"crop":"paddy"}]}

@@ -1,0 +1,25 @@
+{"type":"plain","q":"neem oil","want":["CRP-NEO-001"]}
+{"type":"plain","q":"humic acid","want":["FER-HUM-001"]}
+{"type":"plain","q":"gypsum for usar land","want":["FER-GYP-001"]}
+{"type":"plain","q":"cocopeat","want":["IRR-COC-001"]}
+{"type":"plain","q":"IRR-HYD-001","want":["IRR-HYD-001"]}
+{"type":"plain","q":"gobar khad","want":["FER-FYM-001"]}
+{"type":"condition","q":"organic insecticide for whitefly on cotton under 500","want":["CRP-BEA-001"]}
+{"type":"condition","q":"manure under 300","want":["FER-VRM-002","FER-FYM-001","FER-GOT-001"]}
+{"type":"condition","q":"something for termites in sugarcane","want":["CRP-MET-001"]}
+{"type":"condition","q":"fungicide for powdery mildew on grapes below ₹300","want":["CRP-SUL-001"]}
+{"type":"condition","q":"trap for thrips in onion","want":["CRP-STK-002"]}
+{"type":"condition","q":"fertiliser for zinc deficiency","want":["FER-ZNC-001"]}
+{"type":"condition","q":"seeds for okra","want":["SED-OKR-001"]}
+{"type":"condition","q":"water retention for sandy soil under 1000","want":["IRR-HYD-001","IRR-COC-001","IRR-BEN-001"]}
+{"type":"meaning","q":"my soil dries out too quickly between waterings","want":["IRR-HYD-001","IRR-HYD-002","IRR-COC-001"]}
+{"type":"meaning","q":"parrots are eating my fruit","want":["TLS-BRD-001"]}
+{"type":"meaning","q":"worms are chewing holes in my cabbage","want":["CRP-BTK-001"]}
+{"type":"meaning","q":"protect my crop from getting wet","want":["TLS-TRP-001"]}
+{"type":"meaning","q":"stop plants growing between the rows","want":["TLS-HOE-001","IRR-MUL-001","IRR-JUT-001"]}
+{"type":"meaning","q":"keep hot sun off my seedlings","want":["TLS-SHD-001"]}
+{"type":"meaning","q":"tomatoes going black at the bottom","want":["FER-CAN-001"]}
+{"type":"meaning","q":"feed to help my cows give more milk","want":["FED-CTL-001","FED-MIN-001"]}
+{"type":"typo","q":"tumeric","want":["SPC-TUR-001"]}
+{"type":"typo","q":"vermicompst","want":["FER-VRM-001","FER-VRM-002"]}
+{"type":"typo","q":"tricoderma","want":["CRP-TRI-001"]}

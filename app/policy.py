@@ -42,6 +42,7 @@ WAREHOUSE_BY_PREFIX = {
 }
 LOCAL_PREFIX = {"LKO": "226", "IDR": "452", "NSK": "422", "GNT": "522"}
 REMOTE_PREFIXES = ("18", "19", "744", "78", "79")
+REMOTE_BLOCKED = {"crop-protection", "fresh-produce"}  # not delivered to remote zones
 DELIVERY_DAYS = {"local": 1, "regional": 3, "national": 6, "remote": 8}
 
 # Payments

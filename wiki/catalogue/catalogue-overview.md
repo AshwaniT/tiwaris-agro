@@ -5,7 +5,7 @@ area: catalogue
 status: current
 owner: Catalogue
 audience: staff
-updated: "2026-10-05"
+updated: "2026-12-26"
 tags: [sku, brands, categories, pricing]
 related: [KB-006, KB-011, KB-051]
 ---
@@ -15,6 +15,10 @@ related: [KB-006, KB-011, KB-051]
 ## SKU format
 
 A SKU has three parts: a category code, a product code and a three-digit number. GRN-WHT-001 is a grain product, wheat, first variant. The category codes are SED, FER, CRP, TLS, IRR, GRN, SPC, FRS and FED. A SKU is never reused, even after a product is withdrawn.
+
+## Product groups
+
+Farm inputs also belong to one of seven groups used by search: insecticides, pesticides, manure, fertilisers, water-retention, soil-conditioners and traps-covers. The group helps shoppers find a product. The category still decides returns, delivery limits and storage. For example, vermicompost is in the manure group and the fertilisers category.
 
 ## Our own brands
 

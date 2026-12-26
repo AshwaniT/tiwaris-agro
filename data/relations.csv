@@ -1,0 +1,22 @@
+sku,relation,other_sku,reason,source
+IRR-DRP-001,goes_with,FER-NPK-001,Drip lines need fully soluble fertiliser,KB-010
+IRR-MUL-001,goes_with,IRR-DRP-001,Drip lines water the soil under mulch film,demo rule
+CRP-NEO-001,goes_with,TLS-SPR-001,This product is sprayed,demo rule
+CRP-BTK-001,goes_with,TLS-SPR-001,This product is sprayed,demo rule
+CRP-BEA-001,goes_with,TLS-SPR-001,This product is sprayed,demo rule
+CRP-BEA-001,goes_with,CRP-STK-001,Sticky traps show whether whitefly numbers are falling,demo rule
+CRP-NEO-001,goes_with,CRP-STK-001,Sticky traps show whether whitefly numbers are falling,demo rule
+CRP-VER-001,goes_with,TLS-SPR-001,This product is sprayed,demo rule
+CRP-NPV-001,goes_with,TLS-SPR-001,This product is sprayed,demo rule
+CRP-SUL-001,goes_with,TLS-SPR-001,This product is sprayed,demo rule
+CRP-COP-001,goes_with,TLS-SPR-001,This product is sprayed,demo rule
+CRP-PAE-001,goes_with,FER-VRM-001,It is mixed with compost before use,demo rule
+SED-WHT-001,goes_with,FER-AZO-001,Azotobacter can be used to treat cereal seed,demo rule
+SED-WHT-002,goes_with,FER-AZO-001,Azotobacter can be used to treat cereal seed,demo rule
+SED-TOM-001,goes_with,IRR-COC-001,Tomato is started in a nursery and cocopeat suits seedlings,demo rule
+TLS-SHD-001,goes_with,IRR-COC-001,Both are used in nurseries,demo rule
+FER-BIO-001,avoid_with,CRP-COP-001,Do not put a chemical fungicide on seed treated with Rhizobium,KB-007
+FER-BIO-001,avoid_with,CRP-SUL-001,Do not put a chemical fungicide on seed treated with Rhizobium,KB-007
+FER-CAN-001,avoid_with,FER-MGS-001,Calcium and sulphate settle out if mixed in one tank,demo rule
+FER-CAN-001,avoid_with,FER-SOP-001,Calcium and sulphate settle out if mixed in one tank,demo rule
+CRP-SUL-001,avoid_with,CRP-OIL-001,Sulphur and oil used close together can burn leaves,demo rule

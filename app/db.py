@@ -34,6 +34,16 @@ CREATE VIRTUAL TABLE product_fts USING fts5 (sku UNINDEXED, name, tags, category
     tokenize = 'porter unicode61');
 """
 
+# The ontology. Loaded from data/*.csv at every start, because it holds no customer data.
+ONTOLOGY = {
+    "product_facts": "sku TEXT PRIMARY KEY REFERENCES products, product_group TEXT, organic TEXT, targets TEXT,"
+                     " crops TEXT, soils TEXT, source TEXT",
+    "needs": "id TEXT PRIMARY KEY, words TEXT, feature TEXT, value TEXT, note TEXT, source TEXT, reviewed TEXT",
+    "relations": "sku TEXT REFERENCES products, relation TEXT, other_sku TEXT REFERENCES products, reason TEXT,"
+                 " source TEXT, PRIMARY KEY (sku, relation, other_sku)",
+    "variants": "sku TEXT PRIMARY KEY REFERENCES products, model TEXT, base_sku TEXT REFERENCES products",
+}
+
 
 def db_path() -> Path:
     return Path(os.environ.get("TIWARIS_DB") or ROOT / "data" / "tiwaris.db")

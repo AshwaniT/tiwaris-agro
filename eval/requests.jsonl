@@ -1,0 +1,58 @@
+{"q":"something for whitefly, under 500","crop":"cotton","must":{"target":["whitefly"],"crop":"cotton","max":500}}
+{"q":"organic spray for aphids","crop":"cotton","must":{"target":["aphid"],"crop":"cotton","organic":"yes"}}
+{"q":"termites are eating my sugarcane","must":{"target":["termite"],"crop":"sugarcane"}}
+{"q":"deemak ki dawa","crop":"groundnut","must":{"target":["termite"],"crop":"groundnut"}}
+{"q":"caterpillars on okra","must":{"target":["caterpillar"],"crop":"okra"}}
+{"q":"worms are making holes in cabbage leaves","must":{"target":["caterpillar"],"crop":"cabbage"}}
+{"q":"pod borer in chickpea below 600","must":{"target":["pod borer"],"crop":"chickpea","max":600}}
+{"q":"white cottony insects on my grapes","must":{"target":["mealybug"],"crop":"grapes"}}
+{"q":"scale insects on mango trees","must":{"target":["scale insect"],"crop":"mango"}}
+{"q":"thrips on chilli","must":{"target":["thrips"],"crop":"chilli"}}
+{"q":"fruit flies in my guava orchard","must":{"target":["fruit fly"],"crop":"guava"}}
+{"q":"pink bollworm trap for cotton","must":{"target":["pink bollworm"],"crop":"cotton"}}
+{"q":"parrots keep eating my pomegranates","must":{"target":["birds"],"crop":"pomegranate"}}
+{"q":"slugs in the nursery","must":{"target":["slugs"]}}
+{"q":"fungicide for powdery mildew on grapes under 300","must":{"target":["powdery mildew"],"crop":"grapes","max":300}}
+{"q":"white powder on the leaves of my peas","must":{"target":["powdery mildew"],"crop":"peas"}}
+{"q":"early blight in tomato","must":{"target":["early blight"],"crop":"tomato"}}
+{"q":"blast disease in paddy, organic only","must":{"target":["blast"],"crop":"paddy","organic":"yes"}}
+{"q":"roots of my tomato have knots","must":{"target":["root-knot nematode"],"crop":"tomato"}}
+{"q":"plants dying from root rot","crop":"skip","must":{"target":["root rot"]}}
+{"q":"manure under 300","must":{"group":["manure"],"max":300}}
+{"q":"organic manure for wheat","must":{"group":["manure"],"organic":"yes","crop":"wheat"}}
+{"q":"cheapest compost for pots","must":{"group":["manure"],"crop":"pots"}}
+{"q":"gobar khad 40 kg","must":{"sku":["FER-FYM-001"]}}
+{"q":"vermicompst","must":{"sku":["FER-VRM-001","FER-VRM-002"]}}
+{"q":"zinc deficiency in paddy","must":{"target":["zinc deficiency"],"crop":"paddy"}}
+{"q":"tomatoes going black at the bottom","must":{"target":["calcium deficiency"],"crop":"tomato"}}
+{"q":"pomegranate fruit is cracking","must":{"target":["boron deficiency"],"crop":"pomegranate"}}
+{"q":"older leaves yellow between the veins on cotton","must":{"target":["magnesium deficiency"],"crop":"cotton"}}
+{"q":"potash for grapes","must":{"target":["low potassium"],"crop":"grapes"}}
+{"q":"nitrogen biofertiliser for wheat","must":{"target":["low nitrogen"],"crop":"wheat"}}
+{"q":"fertiliser for soybean","must":{"group":["fertilisers"],"crop":"soybean"}}
+{"q":"my soil dries out too fast, it is sandy","must":{"target":["dry soil","drought"],"soil":"sandy"}}
+{"q":"water retention for sandy soil under 1000","must":{"group":["water-retention"],"soil":"sandy","max":1000}}
+{"q":"something to hold moisture in a coconut nursery","must":{"group":["water-retention"],"crop":"nursery"}}
+{"q":"mulch for watermelon","must":{"group":["water-retention"],"crop":"watermelon"}}
+{"q":"biodegradable mulch under 1000 for fruit trees","must":{"sku":["IRR-JUT-001"]}}
+{"q":"my land is usar, what can improve it","must":{"soil":"sodic"}}
+{"q":"soil is too acidic","must":{"soil":"acidic","group":["soil-conditioners","manure"]}}
+{"q":"weak roots in my vegetable beds","must":{"target":["poor root growth"],"crop":"vegetables"}}
+{"q":"too much sun is burning my seedlings","must":{"target":["heat stress"]}}
+{"q":"weeds between tomato rows","must":{"target":["weeds"],"crop":"tomato"}}
+{"q":"moths flying at night over paddy","must":{"target":["moths"],"crop":"paddy"}}
+{"q":"cover my grain when it rains","must":{"sku":["TLS-TRP-001"]}}
+{"q":"seeds for okra","must":{"sku":["SED-OKR-001"]}}
+{"q":"late wheat seed","must":{"sku":["SED-WHT-002","SED-WHT-001"]}}
+{"q":"feed so my buffalo gives more milk","must":{"sku":["FED-CTL-001","FED-MIN-001"]}}
+{"q":"battery sprayer","must":{"sku":["TLS-SPR-001"]}}
+{"q":"one acre drip kit delivered within 5 days","must":{"sku":["IRR-DRP-001"]}}
+{"q":"organic insecticide for whitefly on cotton under 100","must":{"target":["whitefly"],"crop":"cotton","organic":"yes","max":100}}
+{"q":"gypsum under 50","must":{"sku":["FER-GYP-001"],"max":50}}
+{"q":"rat poison","must":{"sku":[]}}
+{"q":"herbicide for wheat","must":{"sku":[]}}
+{"q":"tractor","must":{"sku":[]}}
+{"q":"manure and a bird net","parts":[{"group":["manure"]},{"target":["birds"]}]}
+{"q":"neem oil and cocopeat","parts":[{"sku":["CRP-NEO-001"]},{"sku":["IRR-COC-001"]}]}
+{"q":"gypsum and vermicompost under 500","parts":[{"sku":["FER-GYP-001"],"max":500},{"sku":["FER-VRM-001","FER-VRM-002"],"max":500}]}
+{"q":"seeds for tomato and a sickle","parts":[{"sku":["SED-TOM-001"]},{"sku":["TLS-SIC-001"]}]}

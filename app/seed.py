@@ -8,7 +8,7 @@ import json
 from datetime import timedelta
 
 from . import orders, supply
-from .db import ROOT, SCHEMA, connect, db_path
+from .db import ONTOLOGY, ROOT, SCHEMA, connect, db_path
 
 # (days ago, final status, request)
 ORDERS = [
@@ -32,6 +32,15 @@ def insert(conn, table: str, rows: list[dict]) -> None:
                      [tuple(r[c] for c in cols) for r in rows])
 
 
+def load_ontology(conn) -> None:
+    for table, columns in ONTOLOGY.items():
+        with (ROOT / "data" / f"{table}.csv").open(encoding="utf-8", newline="") as f:
+            rows = list(csv.DictReader(f))
+        conn.execute(f"DROP TABLE IF EXISTS {table}")
+        conn.execute(f"CREATE TABLE {table} ({columns})")
+        insert(conn, table, rows)
+
+
 def seed() -> None:
     now = orders.now_ist()
     network = json.loads((ROOT / "data" / "network.json").read_text(encoding="utf-8"))
@@ -48,6 +57,7 @@ def seed() -> None:
         for table in ("warehouses", "collection_centres", "suppliers", "customers"):
             insert(conn, table, network[table])
         insert(conn, "products", products)
+        load_ontology(conn)
         conn.execute("INSERT INTO product_fts SELECT sku, name, tags, category, brand, description FROM products")
         for sku, warehouse, qty, shelf in stock:
             if qty:  # an older batch and a newer one, so FEFO picking is visible

@@ -5,7 +5,7 @@ area: catalogue
 status: current
 owner: Catalogue
 audience: customers
-updated: "2026-06-30"
+updated: "2026-12-26"
 tags: [tools, sprayer, warranty, moisture meter, tarpaulin]
 related: [KB-019, KB-050]
 ---
@@ -21,6 +21,9 @@ related: [KB-019, KB-050]
 | TLS-HOE-001 | Wheel Hoe Weeder | ₹2,290 | 6 months |
 | TLS-MST-001 | Grain Moisture Meter | ₹4,999 | 12 months |
 | TLS-TRP-001 | Tarpaulin 18 x 12 ft | ₹1,150 | None |
+| TLS-BRD-001 | Anti-Bird Net | ₹1,290 | None |
+| TLS-SHD-001 | Green Shade Net 50% | ₹2,150 | None |
+| TLS-INS-001 | Insect-Proof Net 40 Mesh | ₹3,600 | None |
 
 ## What the warranty covers
 
