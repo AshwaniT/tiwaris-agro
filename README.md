@@ -141,3 +141,7 @@ python -m pytest
 ```
 
 If pytest is slow to start, another package in a shared Python environment may be adding plugins. Use the virtual environment above, or set `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`.
+
+## Licence
+
+[MIT](LICENSE)
