@@ -7,6 +7,7 @@ A demo dataset for RAG and search. Tiwari's is a **fictional** e-commerce compan
 | `app/` | FastAPI and SQLite backend: catalogue, orders, returns, stock, purchase orders, traceability |
 | `data/` | Seed data: 85 products (55 of them farm inputs in 7 groups), 4 warehouses, 5 collection centres, 10 suppliers, 6 customers |
 | `wiki/` | 54 Markdown documents in 9 areas ([index](wiki/README.md)) |
+| `docs/` | [From keywords to agents](docs/from-keywords-to-agents-agro-edition.pdf): a PDF on how search evolved, the ontology and the agent |
 | `eval/` | 38 questions with expected documents and facts, 25 labelled product searches, and retrieval benchmarks |
 | `tests/` | API tests, and checks that the wiki agrees with the data and rules |
 
