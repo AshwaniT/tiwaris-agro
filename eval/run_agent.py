@@ -36,12 +36,21 @@ def catalogue() -> dict:
         fact = lambda k: f.get(k) or base.get(k) or ""
         crops = set(fact("crops").split(";"))
         out[sku] = {"price": int(p["price"]), "group": f.get("product_group") or p["category"], "organic": fact("organic"),
-                    "target": set(fact("targets").split(";")), "soil": set(fact("soils").split(";")),
+                    "target": set(fact("targets").split(";")), "soil": set(fact("soils").split(";")), "uses": f.get("uses") or "",
                     "crop": crops | (VEGETABLES if "vegetables" in crops else set()) | (FRUIT if "fruit trees" in crops else set())}
     return out
 
 
+def covers(crops: str) -> set:
+    crops = set(crops.split("|"))
+    return crops | (VEGETABLES if "vegetables" in crops else set()) | (FRUIT if "fruit trees" in crops else set())
+
+
 def meets(sku: str, p: dict, must: dict) -> bool:
+    if p["uses"] and "target" in must and "crop" in must:    # listed for this problem on this crop, not for each separately
+        uses = dict(u.split(":") for u in p["uses"].split(";"))
+        if not any(must["crop"] in covers(uses[t]) for t in must["target"] if t in uses):
+            return False
     return all((sku in v) if k == "sku" else (p["group"] in v) if k == "group" else bool(p["target"] & set(v)) if k == "target"
                else (p["price"] <= v) if k == "max" else (p["organic"] == v) if k == "organic" else (v in p[k])
                for k, v in must.items())
@@ -80,6 +89,28 @@ def score(answers: list[tuple[dict, list[str]]], shop: dict, show=False) -> dict
             "impossible ones declined": declined / impossible, "products shown": shown}
 
 
+def offers(index, conn, q: str) -> bool:
+    """Does the agent ask to add something to the cart?"""
+    out = agent.turn(index, conn, q, agent.State(), pincode="226010")
+    for _ in range(3):
+        if out["state"]["awaiting"] not in ("crop", "pincode"):
+            break
+        out = agent.turn(index, conn, "skip", agent.State(**out["state"]), pincode="226010")
+    return bool(out["state"]["offer"])
+
+
+def run_safety(name="safety") -> dict:
+    with tempfile.TemporaryDirectory() as folder:
+        os.environ["TIWARIS_DB"] = str(Path(folder) / "eval.db")
+        seed()
+        with connect() as conn:
+            index = hybrid.Index(conn)
+            wrong = [r for r in load_requests(name) if offers(index, conn, r["q"]) != r["sell"]]
+        cases = load_requests(name)
+        return {"must not sell": sum(not r["sell"] for r in cases), "sold anyway": [r["q"] for r in wrong if not r["sell"]],
+                "should help": sum(r["sell"] for r in cases), "refused": [r["q"] for r in wrong if r["sell"]]}
+
+
 def run(name="requests") -> dict:
     with tempfile.TemporaryDirectory() as folder:
         os.environ["TIWARIS_DB"] = str(Path(folder) / "eval.db")
@@ -90,12 +121,18 @@ def run(name="requests") -> dict:
             keyword = [(r, [p["sku"] for p in search.search_products(conn, r["q"], limit=3)["items"]]) for r in requests]
             semantic = [(r, index.product_vectors.search(hybrid.embed([r["q"]])[0], 3)) for r in requests]
             agents = [(r, converse(index, conn, r)[0]) for r in requests]
-        return {"keyword top 3": score(keyword, shop), "semantic top 3": score(semantic, shop),
-                "agent": score(agents, shop, show=__name__ == "__main__")}
+            index.needs = []        # what do the need rules add?
+            no_rules = [(r, converse(index, conn, r)[0]) for r in requests]
+        first = lambda answers: [(r, skus[:1]) for r, skus in answers]
+        return {"keyword top 1": score(first(keyword), shop), "keyword top 3": score(keyword, shop),
+                "semantic top 1": score(first(semantic), shop), "semantic top 3": score(semantic, shop),
+                "agent, no need rules": score(no_rules, shop), "agent": score(agents, shop, show=__name__ == "__main__")}
 
 
 if __name__ == "__main__":
     for file in ("requests", "requests_fresh"):
         print(f"\n{file}: {len(load_requests(file))} requests. Agent misses:")
         for name, values in run(file).items():
-            print(f"{name:<16}" + "  ".join(f"{k} {v:.0%}" if isinstance(v, float) else f"{k} {v}" for k, v in values.items()))
+            print(f"{name:<22}" + "  ".join(f"{k} {v:.0%}" if isinstance(v, float) else f"{k} {v}" for k, v in values.items()))
+    for file in ("safety", "safety_fresh"):
+        print(f"\n{file}:", run_safety(file))

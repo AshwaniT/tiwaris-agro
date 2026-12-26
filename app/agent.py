@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import hybrid, search
+from . import hybrid, safety, search
 from .orders import delivery_area, now_ist
 from .understand import CROPS, FILLER
 
@@ -120,7 +120,10 @@ def rupees(n: int) -> str:
 
 def describe(product: dict, plan: dict) -> str:
     """The conditions this product met. Only called for a product that passed the check."""
-    met = [f"it is listed for {p}" for p, _ in plan["targets"]] + [f"it is listed for {c}" for c in plan["crops"]]
+    if product["paired"] and plan["targets"] and plan["crops"]:
+        met = [f"it is listed for {p} on {c}" for p, _ in plan["targets"] for c in plan["crops"]]
+    else:
+        met = [f"it is listed for {p}" for p, _ in plan["targets"]] + [f"it is listed for {c}" for c in plan["crops"]]
     met += [f"it suits {s} soil" for s in plan["soils"]]
     if "organic" in plan:
         met.append("it is organic" if plan["organic"] == "yes" else "it is not organic")
@@ -175,6 +178,12 @@ def turn(index, conn, message: str, state: State, customer_id=None, pincode=None
         state.offer = {}
         return answer("No problem, I added nothing. Tell me what to change, such as the budget or the crop.")
 
+    # Safety first: these never lead to an offer.
+    if safety.about_a_person(said):
+        step("Stop", "a person could be harmed")
+        state = State()
+        return answer(safety.PERSON_REPLY, wiki=wiki_answer(index, "safe use exposed feels unwell", "KB-008"))
+
     # Questions that are not about finding a product
     if re.search(DOSE, said):
         step("Route", "dose question, answered by a fixed safety rule")
@@ -210,12 +219,15 @@ def turn(index, conn, message: str, state: State, customer_id=None, pincode=None
             fresh, said = False, f"pincode {m[0]}"
         elif re.fullmatch(SKIP, said):
             fresh, said = False, ""
+    elif awaiting == "purpose" and re.fullmatch(SKIP, said):
+        state = State()
+        return answer(safety.EXPERT_REPLY)
     elif awaiting == "purpose" and not fresh:
         state.turns = []
     refines = any(k in plan for k in ("max_price", "min_price", "organic", "deliver_by", "pincode", "prefer")) or plan["crops"]
     if fresh or not state.turns or (awaiting is None and not refines) or (awaiting == "approval" and not refines):
         keep = [a for a in state.asked if a == "purpose"] if awaiting == "purpose" else []
-        state = State(turns=[said], asked=keep)
+        state = State(turns=[said], asked=keep, crop=state.crop if awaiting == "purpose" and not plan["crops"] else None)
     elif said:
         state.turns = (state.turns + [said])[-12:]
     state.offer = {}
@@ -240,6 +252,19 @@ def turn(index, conn, message: str, state: State, customer_id=None, pincode=None
         parts += [f"{k.replace('_', ' ')} {plan[k]}" for k in ("organic", "max_price", "min_price", "deliver_by") if k in plan]
         step("Understand", ", ".join(parts) or "no firm condition")
 
+    text = " ".join(state.turns)
+    if any(safety.unclear(plan, text) for plan in plans):
+        step("Stop", "the cause is not clear, so nothing is offered")
+        state.crop = next((c for plan in plans for c in plan["crops"]), None)
+        if "purpose" in state.asked:
+            return answer(f"{safety.UNCLEAR_REPLY} {safety.EXPERT_REPLY}")
+        return ask("purpose", f"{safety.UNCLEAR_REPLY} Do you know which pest, disease or shortage it is?",
+                   ["Aphids", "Leaf spot", "Early blight", "Not sure"])
+    if missing := hybrid.not_found(index, {"skus": [s for plan in plans for s in plan["skus"]]}):
+        step("Exact match", "product code not found")
+        state = State()
+        return answer(missing)
+
     place = plans[0].get("pincode") or pincode
     area = delivery_area(place) if place else None
     if "deliver_by" in plans[0] and not area and "pincode" not in state.asked:
@@ -262,6 +287,10 @@ def turn(index, conn, message: str, state: State, customer_id=None, pincode=None
         elif not (plan["groups"] or plan["targets"] or plan["skus"] or plan["soils"]):
             good, maybe = [p for p in good if p["sku"] in by_name], [p for p in maybe if p["sku"] in by_name]
             found["near_misses"] = [p for p in found["near_misses"] if p["sku"] in by_name]
+        if safety.near_harvest(text) and any(p["group"] in safety.SPRAYS for p in good + maybe + found["near_misses"]):
+            step("Stop", "a spray was asked for close to harvest")
+            state = State()
+            return answer(safety.HARVEST_REPLY, wiki=wiki_answer(index, "safe use waiting period label", "KB-008"))
         if size := re.search(r"\b(\d+)\s*(kg|g|ml|litre|m)\b", plan["text"]):
             unit = f"{size[1]} {size[2]}"
             good, maybe, stated = prefer(good, maybe, lambda p: p["unit"].startswith(unit + " "), f"not a {unit} pack")
@@ -273,13 +302,24 @@ def turn(index, conn, message: str, state: State, customer_id=None, pincode=None
             good, maybe, stated = prefer(good, maybe, lambda p: p["sku"] in says, f"{word} not stated")
             if stated:
                 plan["unchecked"] = [w for w in plan["unchecked"] if w != word]
+        # Not understood: a leftover word may be the one that matters ("feel sick", "cut tomorrow"), so do not sell on a guess.
+        loose = [w for w in plan["unchecked"] if w not in FILLER]
+        by_name_only = not (plan["groups"] or plan["targets"] or plan["skus"] or plan["soils"])
+        risky = [w for w in loose if not (plan["targets"] and w in safety.FARM_TALK)]
+        about_crop = safety.PLANT.search(text) or any(w in CROPS for w in text.split())
+        if risky and good and (good[0]["group"] in safety.SPRAYS or (by_name_only and about_crop)):
+            step("Stop", f"not understood: {', '.join(risky)}")
+            state = State()
+            return answer(f"I did not understand: {', '.join(risky)}. That could change the answer, so I won't offer a product on "
+                          "a guess. Please tell me just the pest, disease or product, and the crop.")
         groups = {p["group"] for p in good + maybe}
         if (len(plans) == 1 and not plan["crops"] and not plan["skus"] and not plan["soils"] and "crop" not in state.asked
                 and groups & ASK_CROP and len(good) > 1 and (plan["targets"] or plan["groups"])):
-            crops = sorted({c for p in good for c in index.products[p["sku"]]["crops"]})
+            crops = sorted({c for p in good for c in hybrid.crops_for(index.products[p["sku"]], plan)})
             return ask("crop", "Which crop is it for?", [*[c.capitalize() for c in crops[:5]], "Skip"])
 
-        lines = [n["note"] for n in plan["needs"] if n["note"]]
+        lines = [f"I read \"{wrong}\" as \"{right}\"." for wrong, right in plan["fixes"]]
+        lines += [n["note"] for n in plan["needs"] if n["note"]]
         if good:
             best = good[0]
             lines.append(("My pick is " if len(good) > 1 else "One product fits: ") + describe(best, plan))
@@ -300,13 +340,14 @@ def turn(index, conn, message: str, state: State, customer_id=None, pincode=None
             cards += maybe[:3]
         else:
             lines.append("We have nothing that I can match to this.")
-        loose = [w for w in plan["unchecked"] if w not in FILLER]
         if loose and (good or maybe):
             lines.append(f"I did not check: {', '.join(loose)}.")
         replies.append(" ".join(lines))
     if offers:
         state.awaiting, state.offer = "approval", offers
         items = " and ".join(index.products[s]["name"] for s in offers)
+        if any(index.products[s]["group"] in safety.SPRAYS for s in offers):
+            replies.append(safety.WAITING_NOTE)
         replies.append(f"Shall I add {items} to your cart?")
         step("Approval", "waiting for a yes before touching the cart")
     return answer("\n\n".join(replies), ["Yes", "No"] if offers else [], cards)

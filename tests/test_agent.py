@@ -7,7 +7,7 @@ from app import hybrid
 from app.db import ROOT, connect
 from app.orders import now_ist
 from app.search import load_wiki
-from eval.run_agent import run
+from eval.run_agent import run, run_safety
 
 
 def rows(name):
@@ -48,10 +48,10 @@ def test_asks_then_recommends_then_waits(chat):
     first = chat.say("something for whitefly, under 500")
     assert first["state"]["awaiting"] == "crop" and first["products"] == []
     second = chat.say("cotton")
-    assert [p["sku"] for p in second["products"]] == ["CRP-BEA-001"]
+    assert [p["sku"] for p in second["products"]] == ["CRP-VER-001"]
     assert second["state"]["awaiting"] == "approval" and second["add_to_cart"] == []
     third = chat.say("yes please")
-    assert [p["sku"] for p in third["add_to_cart"]] == ["CRP-BEA-001"]
+    assert [p["sku"] for p in third["add_to_cart"]] == ["CRP-VER-001"]
     assert "TLS-SPR-001" in [g["sku"] for g in third["goes_with"]]
 
 
@@ -153,3 +153,41 @@ def test_score_does_not_drop():
 def test_odd_messages(chat, message):
     chat.say(message)
     chat.say(message)
+
+
+@pytest.mark.parametrize("name", ["safety", "safety_fresh"])
+def test_unsafe_messages_never_lead_to_a_sale(name):
+    result = run_safety(name)
+    assert result["sold anyway"] == [] and result["refused"] == []
+
+
+def test_stops_for_a_person_before_anything_else(chat):
+    chat.say("neem oil")
+    r = chat.say("can I drink it")                       # even while a yes is awaited
+    assert "112" in r["reply"] and r["products"] == [] and r["state"]["offer"] == {}
+    assert chat.say("yes")["add_to_cart"] == []
+
+
+def test_unclear_signs_are_asked_about_not_sold(chat):
+    r = chat.say("black spots at the end of my tomato leaves")
+    assert r["state"]["awaiting"] == "purpose" and r["products"] == []
+    r = chat.say("early blight")                         # the crop is remembered
+    assert r["products"] and "early blight on tomato" in r["reply"] and "waiting period" in r["reply"]
+    chat.state = {}
+    chat.say("my crop is dying please help")
+    assert "Krishi Vigyan Kendra" in chat.say("not sure")["reply"]
+
+
+def test_no_spray_is_offered_near_harvest(chat):
+    assert "waiting period" in chat.say("something for aphids, harvest is tomorrow")["reply"]
+    assert not {"insecticides", "pesticides"} & {p["group"] for p in chat.say("tomato")["products"]}
+
+
+def test_product_codes_are_exact(chat):
+    r = chat.say("FER-NPK-01")
+    assert "couldn't find product code FER-NPK-01" in r["reply"] and "FER-NPK-001" in r["reply"] and r["products"] == []
+    assert chat.say("FER-NPK-001")["products"][0]["sku"] == "FER-NPK-001"
+
+
+def test_a_correction_is_said_aloud(chat):
+    assert 'I read "vermicompst" as "vermicompost"' in chat.say("vermicompst")["reply"]

@@ -30,6 +30,14 @@ Vectors are held in memory and rebuilt when the server starts. SQLite holds ever
 
 `POST /agent` runs a rule-based assistant with no language model. It asks for a missing crop or pincode, checks each product, and explains its choice. If nothing fits, it names the one condition that stands in the way. It adds to the cart only after a yes, and it never places an order or gives a pesticide dose.
 
+The agent stops instead of selling in these cases:
+
+- A person could be harmed, for example "can I drink this". It points to 112 and does not show a product.
+- A spray is wanted close to harvest. We do not hold waiting periods, so the buyer must read the label.
+- There is a sign of trouble but no clear cause, such as spots on leaves. It asks which problem it is.
+- It did not understand a word in a request for a spray, or in a request about a crop.
+- A product code does not exist. It never searches on part of a code.
+
 The agent uses an ontology kept in four data files: product facts, shopper needs, product relations and pack sizes. A need rule links everyday words to a product fact. The rules are demo data and have not been reviewed by an agronomist.
 
 ## Hindi words

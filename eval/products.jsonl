@@ -4,7 +4,7 @@
 {"type":"plain","q":"cocopeat","want":["IRR-COC-001"]}
 {"type":"plain","q":"IRR-HYD-001","want":["IRR-HYD-001"]}
 {"type":"plain","q":"gobar khad","want":["FER-FYM-001"]}
-{"type":"condition","q":"organic insecticide for whitefly on cotton under 500","want":["CRP-BEA-001"]}
+{"type":"condition","q":"organic insecticide for whitefly on cotton under 500","want":["CRP-VER-001"]}
 {"type":"condition","q":"manure under 300","want":["FER-VRM-002","FER-FYM-001","FER-GOT-001"]}
 {"type":"condition","q":"something for termites in sugarcane","want":["CRP-MET-001"]}
 {"type":"condition","q":"fungicide for powdery mildew on grapes below ₹300","want":["CRP-SUL-001"]}

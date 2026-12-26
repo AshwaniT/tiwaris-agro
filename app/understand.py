@@ -62,11 +62,19 @@ STATUSES = {"on the way": "shipped", "in transit": "shipped", "shipped": "shippe
             "delivered": "delivered", "cancelled": "cancelled"}
 PHRASES = sorted({*GROUPS, *TARGETS, *SOILS, *CROPS, *STATUSES, "organic", "chemical free", "chemical-free"},
                  key=len, reverse=True)
+# "White fly" -> "whitefly" and "leafspot" -> "leaf spot"
+SPACING = {f"{w[:i]} {w[i:]}": w for w in {*TARGETS, *CROPS} if " " not in w and len(w) >= 7 for i in range(3, len(w) - 2)}
+SPACING |= {p.replace(" ", ""): p for p in TARGETS if " " in p}
+SPACING = {k: v for k, v in SPACING.items() if k not in PHRASES}
+SPACED = re.compile(r"\b(?:" + "|".join(sorted(map(re.escape, SPACING), key=len, reverse=True)) + r")\b")
+# Real words that must never be "corrected" into a product word, such as dying -> drying.
+REAL_WORDS = set("""black blacks brown curling curled dead died dies disease drink drinking drooping dying falling harvest harvesting
+holes leaves plant plants rotting sick spots spotted spray stems tomorrow turning waiting white wilting yellow""".split())
 # Words that carry no condition, so there is nothing to report when they go unchecked.
-FILLER = set("""a an all also and any are as at be between buy by can crop crops deliver delivered delivery do does field find
-for from get getting give going good have help how i in is it just keep land less like looking me my need of on or our out over please
-problem product products rupees show soil some something than that the their them these this to too under use used using want
-we what when where which while will with within without would you your""".split())
+FILLER = set("""a am an all also and any are as at be between buy by can crop crops deliver delivered delivery do does everywhere field find
+for from get getting give going good have help how i in is it just ka ke keep ki dawa land less like looking me my need needed now of on or our out over please
+problem product products rupees show soil some something than turning that the their them these this to too under use used using want
+hello please thank thanks we what when where which while will with within without would you your""".split())
 
 MONEY = r"(?:₹|rs\.?|inr)?\s*(\d[\d,]*)(?![\d,:])\s*(k\b)?"
 NOT_MONEY = r"(?!\s*(?:days?|hours?|weeks?|km|kg|g\b|l\b|litres?|ft|mm|acres?|%))"
@@ -94,12 +102,17 @@ def correct(word: str, vocab: set[str], known: set[str]) -> str:
     return close[0] if len(close) == 1 else word
 
 
+def says(words: str, text: str) -> set[str]:
+    """The words of the text that fit "a|b*"."""
+    options = [o for o in words.split("|") if o]
+    return {w for w in re.findall(r"[a-z]+", text) for o in options if w == o or (o[-1] == "*" and w.startswith(o[:-1]))}
+
+
 def need_words(rule: dict, text: str) -> set[str] | None:
     """The shopper's words that meet a need rule. ";" means and, "|" means or, and a final "*" matches any ending."""
-    said, used = re.findall(r"[a-z]+", text), set()
+    used = set()
     for options in rule["words"].split(";"):
-        hits = {w for w in said for o in options.split("|") if w == o or (o[-1] == "*" and w.startswith(o[:-1]))}
-        if not hits:
+        if not (hits := says(options, text)):
             return None
         used |= hits
     return used
@@ -110,7 +123,7 @@ def parse(query: str, today: date, vocab: set[str] = frozenset(), known: set[str
     """`vocab` holds the words a typo may be corrected to; `known` holds words that are not typos."""
     text = " ".join(query.lower().replace("’", "'").split())
     plan = {"skus": [], "orders": [], "groups": set(), "targets": [], "crops": [], "soils": [], "statuses": set(),
-            "needs": [], "fixes": [], "unchecked": []}
+            "needs": [], "blocked": [], "fixes": [], "unchecked": []}
 
     def take(pattern):
         nonlocal text
@@ -122,12 +135,14 @@ def parse(query: str, today: date, vocab: set[str] = frozenset(), known: set[str
     def rupees(number, k):
         return int(number.replace(",", "")) * (1000 if k else 1)
 
-    while m := take(r"\b([a-z]{3}-[a-z]{3}-\d{3})\b"):
+    # Anything shaped like a product code is one, so a mistyped code is "not found" and never a word search.
+    while m := take(r"\b([a-z]{2,4}-[a-z]{2,4}-\d{1,6})\b"):
         plan["skus"].append(m[1].upper())
     while m := take(r"\b(ta-\d{4,})\b"):
         plan["orders"].append(m[1].upper())
     if m := take(r"\b(?:pin\s*code|pin|to|at)\s*:?\s*([1-9]\d{5})\b"):
         plan["pincode"] = m[1]
+    text = SPACED.sub(lambda m: SPACING[m[0]], text)
     # Days before prices, or "under 3 days" becomes a budget of ₹3.
     if m := take(r"(?:\b(?:deliver\w*|arriv\w*)\s+)?\b(?:within|in under|in less than|under|less than|in)\s+(\d{1,2})\s*days?\b"):
         plan["deliver_by"] = today + timedelta(int(m[1]))
@@ -149,7 +164,7 @@ def parse(query: str, today: date, vocab: set[str] = frozenset(), known: set[str
     phrase_words |= {o for r in needs for part in r["words"].split(";") for o in part.split("|")}
 
     def fix(m):
-        right = correct(m[0], vocab, known | phrase_words)
+        right = correct(m[0], vocab, known | phrase_words | REAL_WORDS)
         if right != m[0]:
             plan["fixes"].append((m[0], right))
         return right
@@ -174,6 +189,7 @@ def parse(query: str, today: date, vocab: set[str] = frozenset(), known: set[str
                 plan["organic"] = "yes"
         elif phrase in TARGETS:
             plan["targets"].append((phrase, TARGETS[phrase]))
+            plan["named_problem"] = True
         elif phrase in SOILS:
             plan["soils"].append(SOILS[phrase])
         elif phrase in STATUSES:
@@ -183,6 +199,9 @@ def parse(query: str, today: date, vocab: set[str] = frozenset(), known: set[str
     explained = set()
     for rule in needs:
         if used := need_words(rule, text):
+            if says(rule["unless"], text):      # black at the end of a leaf is not blossom end rot
+                plan["blocked"].append(rule["id"])
+                continue
             explained |= used
             accepted = set(rule["value"].split("|"))
             plan["needs"].append({"id": rule["id"], "note": rule["note"], "means": sorted(accepted)})

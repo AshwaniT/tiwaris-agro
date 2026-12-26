@@ -4,7 +4,7 @@ IRR-MUL-001,goes_with,IRR-DRP-001,Drip lines water the soil under mulch film,dem
 CRP-NEO-001,goes_with,TLS-SPR-001,This product is sprayed,demo rule
 CRP-BTK-001,goes_with,TLS-SPR-001,This product is sprayed,demo rule
 CRP-BEA-001,goes_with,TLS-SPR-001,This product is sprayed,demo rule
-CRP-BEA-001,goes_with,CRP-STK-001,Sticky traps show whether whitefly numbers are falling,demo rule
+CRP-VER-001,goes_with,CRP-STK-001,Sticky traps show whether whitefly numbers are falling,demo rule
 CRP-NEO-001,goes_with,CRP-STK-001,Sticky traps show whether whitefly numbers are falling,demo rule
 CRP-VER-001,goes_with,TLS-SPR-001,This product is sprayed,demo rule
 CRP-NPV-001,goes_with,TLS-SPR-001,This product is sprayed,demo rule

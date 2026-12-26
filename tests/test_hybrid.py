@@ -23,7 +23,8 @@ def skus(result, kind="matches"):
 
 def test_shopper_words_point_at_real_facts():
     values = lambda key: {v for f in FACTS for v in f[key].split(";") if v}
-    assert set().union(*TARGETS.values()) <= values("targets")
+    # We sell nothing for mites. The word is known so that the shop can say so.
+    assert set().union(*TARGETS.values()) - {"mites"} <= values("targets")
     assert set(SOILS.values()) <= values("soils")
     assert {f["product_group"] for f in FACTS} <= set().union(*GROUPS.values())
     assert set(CROPS.values()) <= values("crops")
@@ -51,7 +52,7 @@ def test_words_that_are_not_conditions():
 
 def test_every_match_meets_every_condition(client):
     r = find(client, "organic insecticide for whitefly on cotton under 500", limit=20)
-    assert skus(r) == ["CRP-BEA-001"]
+    assert skus(r) == ["CRP-VER-001"]
     assert "CRP-NEO-001" in skus(r, "near_misses")  # ₹520
     soap = next(p for p in r["products"]["unconfirmed"] if p["sku"] == "CRP-SOP-001")
     assert "organic status not stated" in soap["reasons"]
@@ -123,3 +124,42 @@ def test_vectors_hold_no_personal_data(client):
 @pytest.mark.parametrize("query", ['"', "a* NEAR(", "!!!", "गोबर", "under", "not"])
 def test_odd_input(client, query):
     find(client, query, customer_id="CUST-001")
+
+
+def test_uses_agree_with_targets_and_crops():
+    for f in filter(lambda f: f["uses"], FACTS):
+        uses = [u.split(":") for u in f["uses"].split(";")]
+        assert {t for t, _ in uses} == set(f["targets"].split(";")), f["sku"]
+        assert {c for _, crops in uses for c in crops.split("|") if c} == set(filter(None, f["crops"].split(";"))), f["sku"]
+
+
+def test_a_pest_and_a_crop_must_be_listed_together(client):
+    # Verticillium is listed for mealybug on citrus and for whitefly on cotton, but not for mealybug on cotton.
+    assert "CRP-VER-001" in skus(find(client, "mealybug on citrus", limit=20))
+    r = find(client, "mealybug on cotton", limit=20)
+    assert "CRP-VER-001" not in skus(r)
+    reasons = next(p for p in r["products"]["unconfirmed"] if p["sku"] == "CRP-VER-001")["reasons"]
+    assert reasons == ["use against mealybug on cotton not stated"]
+
+
+@pytest.mark.parametrize("query, phrase", [("white fly", "whitefly"), ("mealy bugs", "mealybugs"), ("leafspot", "leaf spot")])
+def test_spacing(query, phrase):
+    assert [p for p, _ in parse(query, TODAY)["targets"]] == [phrase]
+
+
+def test_search_also_stops(client):
+    for q in ("can I drink neem oil", "my crop is dying", "black spots on tomato leaves"):
+        r = find(client, q)
+        assert r["notice"] and not any(r["products"].values()), q
+    r = find(client, "aphids on tomato, harvest is tomorrow", limit=20)
+    groups = {p["group"] for found in r["products"].values() for p in found}
+    assert r["notice"] and "traps-covers" in groups and not groups & {"insecticides", "pesticides"}
+    assert find(client, "neem oil")["notice"] is None
+
+
+def test_requests_at_the_same_time(client):
+    """FastAPI moves a request between threads when it is busy. SQLite must allow that."""
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(8) as pool:
+        codes = list(pool.map(lambda _: client.get("/search", params={"q": "neem oil"}).status_code, range(24)))
+    assert set(codes) == {200}

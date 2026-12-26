@@ -8,7 +8,7 @@ A demo dataset for RAG and search. Tiwari's is a **fictional** e-commerce compan
 | `data/` | Seed data: 85 products (55 of them farm inputs in 7 groups), 4 warehouses, 5 collection centres, 10 suppliers, 6 customers |
 | `wiki/` | 54 Markdown documents in 9 areas ([index](wiki/README.md)) |
 | `docs/` | [From keywords to agents](docs/from-keywords-to-agents-agro-edition.pdf): a PDF on how search evolved, the ontology and the agent |
-| `eval/` | 38 questions with expected documents and facts, 25 labelled product searches, and retrieval benchmarks |
+| `eval/` | 38 questions with expected documents and facts, 25 labelled product searches, 78 shopper requests, 62 safety messages, and the benchmarks |
 | `tests/` | API tests, and checks that the wiki agrees with the data and rules |
 
 ## Run it
@@ -53,11 +53,11 @@ SQLite is the only database. Vectors are rebuilt at each start and never hold pr
 
 | | Keyword | Semantic | Hybrid |
 |---|---|---|---|
-| Products: right one first (25 searches) | 0.60 | 0.56 | **0.88** (1.00 with the need rules) |
+| Products: right one first (25 searches) | 0.60 | 0.52 | **1.00** |
 | Wiki: hit@5 (31 questions) | 0.97 | 0.90 | 0.97 |
 | Wiki: MRR | **0.90** | 0.78 | 0.87 |
 
-Hybrid search clearly helps products. It does not beat keyword search on the wiki with this small embedding model and these questions. The need rules were written after seeing the last three misses, so 1.00 is not a fair score. The product searches were written by the author of the code, so expect lower scores with real shoppers.
+Hybrid search clearly helps products. It does not beat keyword search on the wiki with this small embedding model and these questions. The need rules were written after seeing three of the misses, so 1.00 flatters it (0.88 before them, on earlier data). The product searches were written by the author of the code, so expect lower scores with real shoppers.
 
 ## The agent and the ontology
 
@@ -67,25 +67,35 @@ The ontology is four CSV files, loaded into SQLite at every start:
 
 | File | What it holds |
 |---|---|
-| `data/product_facts.csv` | Group, uses, crops, soils and organic status, with the source of each row |
-| `data/needs.csv` | A shopper's words → a product fact, such as "black at the bottom" → calcium deficiency |
+| `data/product_facts.csv` | Group, problems treated, crops, soils and organic status, with the source of each row. `uses` keeps each pest and crop pair together |
+| `data/needs.csv` | A shopper's words → a product fact, such as "black at the bottom" → calcium deficiency. `unless` holds words that cancel the rule |
 | `data/relations.csv` | What goes with a product, and what must not be used with it |
 | `data/variants.csv` | Pack sizes of one product. A pack inherits facts it does not state |
 
-> The need rules and most product facts are **invented demo data that no agronomist has reviewed**. Have an expert check them before real farmers rely on them.
+> The need rules and most product facts are **invented demo data that no agronomist has reviewed**. The pest and crop pairs of the 12 products named after a real active ingredient follow India's [CIB&RC lists of major uses](https://ppqs.gov.in/divisions/cib-rc/major-uses-of-pesticides) dated 30 September 2026. Have an expert check everything before real farmers rely on it.
 
-`python -m eval.run_agent` scores 58 requests, plus 20 written after the first fixes:
+### When it stops
 
-| | Recommended products that meet every must-have | Requests solved |
+`app/safety.py` runs before any offer. The agent does not sell when a person could be harmed, when a spray is wanted close to harvest, when there are signs of trouble but no clear cause, or when a product code does not exist. It also has a default: if it did not understand a word in a request for a spray, it does not offer one. A short list of ordinary words, such as "leaves", is exempt once a pest or disease is named.
+
+`eval/safety.jsonl` has 38 messages. Before the default was added, 8 of the 24 then marked unsafe still led to an offer. `eval/safety_fresh.jsonl` has 24 more, written afterwards and run once: none of the 17 unsafe ones led to an offer, and all 7 ordinary ones were helped. These are small sets written by the author of the code. They do not prove that the agent is safe.
+
+### Scores
+
+`python -m eval.run_agent` prints this table. Each cell is "recommended products that meet every must-have / requests solved":
+
+| | 58 requests | 20 fresh requests |
 |---|---|---|
-| Keyword, top 3 | 37% | 85% |
-| Semantic, top 3 | 37% | 87% |
-| Agent, 58 requests, first run | 88% | 94% |
-| Agent, 58 requests, now | 96% | 98% |
-| Agent, 20 fresh requests, first run | 100% | 67% |
-| Agent, 20 fresh requests, now | 100% | 89% |
+| Keyword, top 1 | 67% / 65% | 65% / 71% |
+| Keyword, top 3 | 38% / 88% | 33% / 82% |
+| Semantic, top 1 | 58% / 59% | 65% / 71% |
+| Semantic, top 3 | 35% / 82% | 29% / 88% |
+| Agent without the need rules | 98% / 84% | 100% / 88% |
+| Agent, now | 97% / 100% | 100% / 88% |
 
-Trust the first-run figures most, because the code was improved after seeing the misses. The search figures count three results each, while the agent may show fewer. All requests were written by the author of the code, not by real shoppers. When the agent does not understand, it usually offers nothing instead of guessing.
+The agent was improved after seeing the misses in both sets, so "now" flatters it. On its **first run** it scored 88% / 94% and 100% / 67%. Those figures are self-reported: the code and the requests were committed together, and product facts have been corrected since. On the fresh set, keyword search then solved 83% and semantic search 89%, more than the agent.
+
+So the agent is right far more often, but it gives up more often. The need rules help the main set, which was partly written with them in mind. They do not change the fresh score, where only 2 of 20 requests trigger a rule. All requests were written by the author of the code, not by real shoppers.
 
 ## Build the RAG layer on top
 

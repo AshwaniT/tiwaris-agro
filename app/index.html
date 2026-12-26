@@ -102,9 +102,10 @@ async function search() {
     const r = await api("/search?" + args);
     if (mine !== searchNo) return;          // a newer search has started
     const {matches, unconfirmed, near_misses} = r.products, notes = [];
+    if (r.notice) notes.push(el("p", {className: "bad", role: "alert", textContent: r.notice}));
     if (r.ask.includes("pincode")) notes.push(el("p", {className: "warn", textContent: "Add a pincode to check the delivery date."}));
     if (r.understood.unchecked) notes.push(el("p", {className: "soft", textContent: `Not checked as conditions: ${r.understood.unchecked.join(", ")}`}));
-    if (!matches.length && !r.shipments.length) notes.push(el("p", {textContent: "No product is confirmed to meet every condition."}));
+    if (!matches.length && !r.shipments.length && !r.notice) notes.push(el("p", {textContent: "No product is confirmed to meet every condition."}));
     $("results").replaceChildren(...notes,
       ...block("Your shipments", r.shipments.map(s => el("div", {className: "card"},
         el("h3", {textContent: `${s.order_id}: ${s.status}`}),

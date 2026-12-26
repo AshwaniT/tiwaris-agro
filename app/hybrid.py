@@ -12,10 +12,10 @@ from pathlib import Path
 import numpy as np
 
 from . import policy as P
-from . import search
+from . import safety, search
 from .errors import ApiError
 from .orders import arrival, available, delivery_area, get_row, now_ist, pick_warehouse
-from .understand import FILLER, parse
+from .understand import FILLER, one_edit, parse
 
 MIN_COSINE = 0.20
 SHIPMENT_WORDS = {"shipment", "shipments", "parcel", "order", "orders"}
@@ -28,6 +28,11 @@ def model():
     import wordllama
     # The weights and tokenizer ship inside the package, so nothing is downloaded.
     return wordllama.WordLlama.load(cache_dir=Path(wordllama.__file__).parent, disable_download=True)
+
+
+def spread(crops: set[str]) -> set[str]:
+    """"Vegetables" also covers tomato and okra."""
+    return crops.union(*(COVERS.get(c, ()) for c in crops))
 
 
 def embed(texts: list[str]) -> np.ndarray:
@@ -53,12 +58,15 @@ class Index:
     def __init__(self, conn):
         self.products = {}
         for r in conn.execute("SELECT p.sku, p.name, p.category, p.tags, p.description, f.product_group, f.organic,"
-                              " f.targets, f.crops, f.soils, f.source FROM products p LEFT JOIN product_facts f USING (sku)"):
+                              " f.targets, f.crops, f.soils, f.uses, f.source FROM products p LEFT JOIN product_facts f USING (sku)"):
             p = dict(r)
             p["group"] = p.pop("product_group") or p["category"]
             p["organic"] = p["organic"] or None
             for fact in ("targets", "crops", "soils"):
                 p[fact] = set(filter(None, (p[fact] or "").split(";")))
+            # A pesticide is registered for a pest on a crop, so the two are kept together: {"whitefly": {"cotton", "tomato"}}
+            pairs = [use.split(":") for use in (p["uses"] or "").split(";") if use]
+            p["uses"] = {target: spread(set(filter(None, crops.split("|")))) for target, crops in pairs}
             p["model"] = None
             self.products[p["sku"]] = p
         self.needs = [dict(r) for r in conn.execute("SELECT * FROM needs ORDER BY id")]
@@ -174,9 +182,14 @@ def check(product: dict, plan: dict, live: dict) -> dict:
             unknown.append(f"use in {soil} soil not stated")
         elif soil not in product["soils"]:
             fail("soil", f"not listed for {soil} soil")
-    listed = product["crops"].union(*(COVERS.get(c, ()) for c in product["crops"]))
+    listed = spread(product["crops"])
     # A crop list gives examples, so a missing crop is a question for the label and not a "no".
     unknown += [f"use on {crop} not stated" for crop in plan["crops"] if crop not in listed]
+    # Listed for whitefly on cotton and for mealybug on citrus does not mean listed for mealybug on cotton.
+    for phrase, accepted in plan["targets"]:
+        if uses := [crops for target, crops in product["uses"].items() if target in accepted]:
+            unknown += [f"use against {phrase} on {crop} not stated" for crop in plan["crops"]
+                        if crop in listed and not any(crop in crops for crops in uses)]
     if "max_price" in plan and live["price"] > plan["max_price"]:
         fail("max_price", f"₹{live['price']:,} is over budget")
     if "min_price" in plan and live["price"] < plan["min_price"]:
@@ -190,8 +203,14 @@ def check(product: dict, plan: dict, live: dict) -> dict:
     elif "deliver_by" in plan and live["arrives"] > plan["deliver_by"].isoformat():
         fail("deliver_by", f"arrives {live['arrives']}")
     return {"sku": product["sku"], "name": product["name"], "group": product["group"], "model": product["model"], **live,
-            "facts_from": product["source"], "failed": failed,
+            "facts_from": product["source"], "paired": bool(product["uses"]), "failed": failed,
             "status": "fail" if fails else "unknown" if unknown else "ok", "reasons": fails + unknown}
+
+
+def crops_for(product: dict, plan: dict) -> set[str]:
+    """Crops this product is listed for, given the problem that was named."""
+    uses = [crops for t, crops in product["uses"].items() if any(t in accepted for _, accepted in plan["targets"])]
+    return set().union(*uses) if uses else product["crops"]
 
 
 def advice(index: Index, conn, skus: list[str], area=None, now=None) -> dict:
@@ -264,6 +283,18 @@ def find_shipments(index, conn, plan, vector, customer_id) -> list[dict]:
     return found
 
 
+def not_found(index: Index, plan: dict) -> str | None:
+    """What to say about product codes we do not have."""
+    lines = []
+    for code in (s for s in plan["skus"] if s not in index.products):
+        letters, number = code.rsplit("-", 1)
+        near = [s for s in index.products if s.rsplit("-", 1)[0] == letters and int(s[-3:]) == int(number)]
+        near = near or [s for s in index.products if one_edit(code, s)]
+        lines.append(f"I couldn't find product code {code}."
+                     + (f" Did you mean {near[0]}, {index.products[near[0]]['name']}?" if len(near) == 1 else ""))
+    return " ".join(lines) or None
+
+
 def run(index: Index, conn, query: str, pincode=None, customer_id=None, limit: int = 5, now=None) -> dict:
     now, trace, ask = now or now_ist(), [], []
     plan = index.parse(query, now.date())
@@ -282,6 +313,17 @@ def run(index: Index, conn, query: str, pincode=None, customer_id=None, limit: i
     vector = embed([plan["text"] or query])[0]
     products = find_products(index, conn, plan, vector, area, now, note)
 
+    notice, sellable = not_found(index, plan), lambda p: True
+    if safety.about_a_person(query):
+        notice, sellable = safety.PERSON_REPLY, lambda p: False
+    elif safety.near_harvest(query) and any(p["group"] in safety.SPRAYS for found in products.values() for p in found):
+        notice, sellable = safety.HARVEST_REPLY, lambda p: p["group"] not in safety.SPRAYS
+    elif safety.unclear(plan, query):
+        notice, sellable = f"{safety.UNCLEAR_REPLY} {safety.EXPERT_REPLY}", lambda p: False
+    products = {k: [p for p in v if sellable(p)] for k, v in products.items()}
+    if notice:
+        note("Stop", notice.split(".")[0], "Selling the wrong thing is worse than selling nothing.")
+
     docs = search.load_wiki()
     wiki = [{"doc_id": d, "title": docs[d]["title"], "heading": h, "path": docs[d]["path"], "text": index.sections[d, h]}
             for d, h in rank_wiki(index, plan["text"] or query, vector)[:limit]]
@@ -294,5 +336,5 @@ def run(index: Index, conn, query: str, pincode=None, customer_id=None, limit: i
     understood = {k: sorted(v) if isinstance(v, set) else v for k, v in plan.items() if v}
     if "targets" in understood:
         understood["targets"] = [phrase for phrase, _ in plan["targets"]]
-    return {"understood": understood, "ask": ask, "products": {k: v[:limit] for k, v in products.items()},
+    return {"understood": understood, "notice": notice, "ask": ask, "products": {k: v[:limit] for k, v in products.items()},
             "wiki": wiki, "shipments": shipments[:limit], "trace": trace}
